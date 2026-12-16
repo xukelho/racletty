@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { version } from "../../package.json";
 import {
   ArrowRight,
   Check,
@@ -272,6 +273,7 @@ function LoginPage() {
           <button type="button">Help</button>
         </footer>
       </section>
+      <small className="login-page__version">v{version} · Alpha</small>
     </main>
   );
 }
