@@ -3,11 +3,14 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { FileArchive, FileText, Search, ZoomIn, ZoomOut, X } from "lucide-react";
 import type { ProjectDocument } from "../api/projects";
+import { modelFormat, type ReadCompanion } from "./model/modelFiles";
+import { ModelPreview } from "./model/ModelPreview";
 
-export type FilePreviewKind = "pdf" | "word" | "spreadsheet" | "text" | "image" | "svg" | "zip" | "unsupported";
+export type FilePreviewKind = "pdf" | "word" | "spreadsheet" | "text" | "image" | "svg" | "zip" | "model" | "unsupported";
 
 export function filePreviewKind(fileName: string): FilePreviewKind {
   const extension = fileName.split(".").pop()?.toLocaleLowerCase() ?? "";
+  if (modelFormat(fileName)) return "model";
   if (extension === "pdf") return "pdf";
   if (["doc", "docx"].includes(extension)) return "word";
   if (["xls", "xlsx", "csv"].includes(extension)) return "spreadsheet";
@@ -18,10 +21,11 @@ export function filePreviewKind(fileName: string): FilePreviewKind {
   return "unsupported";
 }
 
-type Props = { document: ProjectDocument; content: Blob };
+type Props = { document: ProjectDocument; content: Blob; readCompanion?: ReadCompanion };
 
-export function ProjectFileViewer({ document, content }: Props) {
+export function ProjectFileViewer({ document, content, readCompanion }: Props) {
   const kind = filePreviewKind(document.fileName);
+  if (kind === "model") return <ModelPreview key={document.id} fileName={document.fileName} format={modelFormat(document.fileName)!} content={content} readCompanion={readCompanion} />;
   if (kind === "pdf") return <ObjectPreview content={content} type="application/pdf" title={`PDF ${document.fileName}`} />;
   if (kind === "image") return /\.tiff?$/i.test(document.fileName) ? <TiffPreview content={content} title={document.fileName} /> : <ImagePreview content={content} title={document.fileName} />;
   if (kind === "svg") return <SvgPreview content={content} title={document.fileName} />;
