@@ -6,6 +6,7 @@ import { GoogleMapPicker } from "../components/GoogleMapPicker";
 import { ProjectTimelineEditor, ProjectTimelineView, TimelinePhase, newTimelinePhase } from "../components/ProjectTimelineEditor";
 import { ProjectDocuments, ProjectDocumentsByPhase, ProjectWorkspacePanel } from "../components/ProjectWorkspace";
 import { ProjectDocumentViewer } from "../components/ProjectDocumentViewer";
+import { maxModelBytes, modelFormat, modelSizeError, phaseFiles } from "../components/model/modelFiles";
 import { filePreviewKind } from "../components/ProjectFileViewer";
 import { archiveProject, createProjectDocumentDownload, createProjectPartConversation, deleteProjectDocument, getClients, getCompanyMembers, getProject, getProjectDocumentContent, getProjectDocumentDrawing, getProjectDocuments, getProjectPartConversations, Project, ProjectDocument, ProjectMember, projectClients, reactivateProject, setProjectDocumentVisibility, updateMembers, updateProject, updateProjectPhases, uploadProjectDocument, DrawingDocument, DrawingSelection, ProjectPartConversation } from "../api/projects";
 import { useProfile } from "../profile/ProfileContext";
@@ -69,7 +70,7 @@ export function CompanyProjectPage() {
   const [viewerDocumentId, setViewerDocumentId] = useState<string | null>(null);
   const [viewerPhaseId, setViewerPhaseId] = useState<string | null>(null);
   const [documentPreview, setDocumentPreview] = useState<DrawingDocument | null>(null);
-  const [documentContent, setDocumentContent] = useState<Blob | null>(null);
+  const [documentContent, setDocumentContent] = useState<{ id: string; blob: Blob } | null>(null);
   const [documentPreviewLoading, setDocumentPreviewLoading] = useState(false);
   const [documentPreviewError, setDocumentPreviewError] = useState("");
   const [documentPreviewRetry, setDocumentPreviewRetry] = useState(0);
@@ -130,7 +131,8 @@ export function CompanyProjectPage() {
   const projectPhases = useMemo(() => (project?.phases ?? []).map((phase) => ({ id: String(phase.id), code: phase.code })), [project?.phases]);
   const officialCurrentPhaseId = project?.phases?.find((phase) => phase.isCurrent)?.id.toString() ?? null;
   const viewedPhase = projectPhases.find((phase) => phase.id === viewedPhaseId) ?? projectPhases[0] ?? null;
-  const viewedDocuments = viewedPhase ? documents[viewedPhase.id] ?? [] : [];
+  const viewedDocuments = useMemo(() => viewedPhase ? documents[viewedPhase.id] ?? [] : [], [viewedPhase, documents]);
+  const readCompanion = useMemo(() => id ? phaseFiles(id, viewedDocuments) : undefined, [id, viewedDocuments]);
   const viewerDocument = viewedDocuments.find((document) => document.id === viewerDocumentId) ?? null;
   const currentPhaseCode = project?.phases?.find((phase) => phase.isCurrent)?.code ?? project?.currentPhaseCode ?? project?.phases?.[0]?.code;
   const currentPhaseLabel = phaseLabel(currentPhaseCode) ?? "Sem fase atual";
@@ -154,15 +156,20 @@ export function CompanyProjectPage() {
     const controller = new AbortController();
     setDocumentPreviewLoading(true); setDocumentPreviewError("");
     setDocumentPreview(null); setDocumentContent(null);
+    if (modelFormat(viewerDocument.fileName) && viewerDocument.length > maxModelBytes) {
+      setDocumentPreviewError(modelSizeError);
+      setDocumentPreviewLoading(false);
+      return;
+    }
     const request = viewerDocument.preview?.kind === "drawing"
       ? getProjectDocumentDrawing(id, viewerDocument.id).then((loaded) => { if (active) setDocumentPreview(loaded); })
       : filePreviewKind(viewerDocument.fileName) === "unsupported"
         ? Promise.resolve()
-        : getProjectDocumentContent(id, viewerDocument.id, controller.signal).then((loaded) => { if (active) setDocumentContent(loaded); });
+        : getProjectDocumentContent(id, viewerDocument.id, controller.signal).then((loaded) => { if (active) setDocumentContent({ id: viewerDocument.id, blob: loaded }); });
     request.catch((caught) => { if (active && !(caught instanceof DOMException && caught.name === "AbortError")) { setDocumentPreview(null); setDocumentContent(null); setDocumentPreviewError(caught instanceof Error ? caught.message : "Não foi possível carregar o documento."); } })
       .finally(() => { if (active) setDocumentPreviewLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [id, viewerDocument?.id, viewerDocument?.fileName, viewerDocument?.status, viewerDocument?.preview?.kind, documentPreviewRetry]);
+  }, [id, viewerDocument?.id, viewerDocument?.fileName, viewerDocument?.length, viewerDocument?.status, viewerDocument?.preview?.kind, documentPreviewRetry]);
   useEffect(() => {
     if (!id || !viewerDocument || viewerDocument.preview?.kind !== "drawing") { setPartConversations([]); return; }
     let active = true;
@@ -326,7 +333,7 @@ export function CompanyProjectPage() {
             </div>
             {isTimelineEditing ? <><ProjectTimelineEditor phases={timelinePhases} currentPhaseId={currentPhaseId} onPhasesChange={setTimelinePhases} onCurrentPhaseIdChange={setCurrentPhaseId} onQuickFill={() => { setTimelinePhases(QUICK_FILL_PHASE_CODES.map(newTimelinePhase)); setCurrentPhaseId(null); }} /><div className="mock-project-form-actions"><button type="button" className="secondary-action" onClick={cancelTimeline}>Cancelar</button><button type="button" className="primary-action" disabled={isSavingTimeline} onClick={saveTimeline}>{isSavingTimeline ? "A guardar…" : "Guardar timeline"}</button></div></> : projectPhases.length ? <ProjectTimelineView phases={projectPhases} currentPhaseId={officialCurrentPhaseId} viewedPhaseId={viewedPhaseId} expanded={isTimelineExpanded} onPhaseSelect={setViewedPhaseId} /> : <p className="mock-empty-state">Timeline opcional ainda não configurada.</p>}
           </section>
-        <ProjectDocumentViewer phaseCode={viewedPhase?.code ?? null} document={viewerDocument} drawing={documentPreview} content={documentContent} loading={documentPreviewLoading} error={documentPreviewError} onRetry={() => setDocumentPreviewRetry((current) => current + 1)} isMaximized={isDocumentViewerMaximized} onMaximizedChange={setIsDocumentViewerMaximized} selectedPart={selectedDrawingPart} conversations={partConversations} onPartSelect={setSelectedDrawingPart} onConversationOpen={(conversationId) => setConversationOpenRequest((current) => ({ id: conversationId, token: current.token + 1 }))} />
+        <ProjectDocumentViewer phaseCode={viewedPhase?.code ?? null} document={viewerDocument} drawing={documentPreview} content={documentContent && documentContent.id === viewerDocument?.id ? documentContent.blob : null} readCompanion={readCompanion} loading={documentPreviewLoading} error={documentPreviewError} onRetry={() => setDocumentPreviewRetry((current) => current + 1)} isMaximized={isDocumentViewerMaximized} onMaximizedChange={setIsDocumentViewerMaximized} selectedPart={selectedDrawingPart} conversations={partConversations} onPartSelect={setSelectedDrawingPart} onConversationOpen={(conversationId) => setConversationOpenRequest((current) => ({ id: conversationId, token: current.token + 1 }))} />
         <ProjectDocuments key={id} phases={projectPhases} viewedPhaseId={viewedPhaseId} documents={documents} loading={documentsLoading} error={documentsError} readOnly={project.isArchived} previewDocumentId={viewerDocumentId} onUploadFile={uploadDocument} onDeleteDocument={removeDocument} onDownloadDocument={downloadDocument} onVisibilityChange={profile?.profileType === "employee" ? changeDocumentVisibility : undefined} onPreviewDocumentSelect={(document) => { setViewerDocumentId(document.id); setViewerPhaseId(String(document.phaseId)); }} />
         <ProjectWorkspacePanel projectId={id!} projectTitle={project.title} archived={project.isArchived} phases={projectPhases} viewedPhaseId={viewedPhaseId} documents={documents} selectedDrawingPart={selectedDrawingPart} partConversations={partConversations} requestedConversationId={requestedConversationId} requestedConversationToken={conversationOpenRequest.token} requestedGlobalMessageId={searchParams.get("tab") === "global" ? targetMessageId : null} requestedPartMessageId={targetConversationId !== null ? targetMessageId : null} onCreatePartConversation={async (title) => { if (!viewerDocument || !selectedDrawingPart) throw new Error("Selecione uma parte do desenho."); const created = await createProjectPartConversation(id!, viewerDocument.id, selectedDrawingPart, title); setPartConversations((current) => [...current, created]); return created; }} onPartConversationsRefresh={() => setPartConversationsRetry((current) => current + 1)} onCollapsedChange={setIsWorkspaceCollapsed} />
       </div>

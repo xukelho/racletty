@@ -21,6 +21,9 @@ describe("ProjectFileViewer", () => {
     expect(filePreviewKind("photo.tiff")).toBe("image");
     expect(filePreviewKind("detail.svg")).toBe("svg");
     expect(filePreviewKind("submission.zip")).toBe("zip");
+    for (const extension of ["GLB", "gltf", "Obj", "stl", "ply"])
+      expect(filePreviewKind(`building.v1.${extension}`)).toBe("model");
+    expect(filePreviewKind("building.ifc")).toBe("unsupported");
     expect(filePreviewKind("model.dwg")).toBe("unsupported");
   });
 

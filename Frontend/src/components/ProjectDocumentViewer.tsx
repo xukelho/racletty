@@ -1,6 +1,7 @@
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { Box, Hand, LoaderCircle, Maximize2, MessageSquare, Minimize2, MousePointer2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { DrawingDocument, DrawingPath, DrawingPoint, DrawingSelection, ProjectDocument, ProjectPartConversation } from "../api/projects";
+import type { ReadCompanion } from "./model/modelFiles";
 import { phaseDefinition } from "../projectPhases";
 import { filePreviewKind, ProjectFileViewer } from "./ProjectFileViewer";
 
@@ -9,6 +10,7 @@ type Props = {
   document: ProjectDocument | null;
   drawing: DrawingDocument | null;
   content: Blob | null;
+  readCompanion?: ReadCompanion;
   loading: boolean;
   error: string;
   onRetry: () => void;
@@ -29,7 +31,7 @@ const modelPoint = (event: ReactPointerEvent<HTMLCanvasElement>, view: Viewport)
   return { x: (event.clientX - rect.left - view.tx) / view.scale, y: (view.ty - (event.clientY - rect.top)) / view.scale };
 };
 
-export function ProjectDocumentViewer({ phaseCode, document, drawing, content, loading, error, onRetry, isMaximized, onMaximizedChange, selectedPart, conversations, conversationBadgeCounts, onPartSelect, onConversationOpen }: Props) {
+export function ProjectDocumentViewer({ phaseCode, document, drawing, content, readCompanion, loading, error, onRetry, isMaximized, onMaximizedChange, selectedPart, conversations, conversationBadgeCounts, onPartSelect, onConversationOpen }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
@@ -175,8 +177,8 @@ export function ProjectDocumentViewer({ phaseCode, document, drawing, content, l
       {drawing && !loading && <><canvas ref={canvasRef} role="img" aria-label={`Pré-visualização de ${document?.fileName ?? "documento"}`} onPointerDown={startPan} onPointerMove={pan} onPointerUp={endPointer} onPointerCancel={endPan} onPointerLeave={() => tool === "select" && setHoveredPart(null)} />
         <div className="project-document-viewer__markers" aria-label="Conversas no desenho">{conversations.map((conversation) => <button type="button" key={conversation.id} aria-label={`Abrir conversa: ${conversation.title}`} title={conversation.title} style={{ left: view.tx + conversation.anchorX * view.scale, top: view.ty - conversation.anchorY * view.scale }} onPointerDown={(event) => event.stopPropagation()} onClick={() => onConversationOpen(conversation.id)}><MessageSquare size={14} aria-hidden="true" />{conversationBadgeCounts?.[conversation.id] !== undefined && <span>{conversationBadgeCounts[conversation.id]}</span>}</button>)}</div>
         <div className="project-document-viewer__controls" aria-label="Ferramentas do visualizador"><button type="button" className="project-document-viewer__tool" aria-label="Ferramenta de deslocamento" aria-pressed={tool === "pan"} title="Deslocar desenho" onClick={() => setTool("pan")}><Hand size={18} /></button><button type="button" className="project-document-viewer__tool" aria-label="Ferramenta de seleção" aria-pressed={tool === "select"} title="Selecionar objetos e áreas" onClick={() => setTool("select")}><MousePointer2 size={18} /></button><span className="project-document-viewer__control-separator" aria-hidden="true" /><button type="button" aria-label="Aumentar zoom" onClick={() => changeScale(1.2)}><ZoomIn size={18} /></button><button type="button" aria-label="Diminuir zoom" onClick={() => changeScale(1 / 1.2)}><ZoomOut size={18} /></button></div></>}
-      {document && content && !loading && <ProjectFileViewer document={document} content={content} />}
-      {loading && <div className="project-document-viewer__state" role="status"><LoaderCircle size={42} aria-hidden="true" /><strong>A preparar documento…</strong><span>O ficheiro está a ser convertido para visualização.</span></div>}
+      {document && content && !loading && <ProjectFileViewer document={document} content={content} readCompanion={readCompanion} />}
+      {loading && <div className="project-document-viewer__state" role="status"><LoaderCircle size={42} aria-hidden="true" /><strong>A preparar documento…</strong><span>{document && filePreviewKind(document.fileName) === "model" ? "A carregar o modelo 3D." : "O ficheiro está a ser convertido para visualização."}</span></div>}
       {!loading && error && <div className="project-document-viewer__state is-error" role="alert"><Box size={48} aria-hidden="true" /><strong>Não foi possível apresentar este documento.</strong><span>{error}</span><button type="button" onClick={onRetry}><RotateCcw size={16} />Tentar novamente</button></div>}
       {!loading && !error && unsupported && <div className="project-document-viewer__state"><Box size={52} aria-hidden="true" /><strong>Este ficheiro não pode ser visualizado.</strong><span>O formato ainda não tem um visualizador de leitura.</span></div>}
       {!loading && !error && !drawing && !content && !unsupported && <div className="project-document-viewer__state"><Box size={64} aria-hidden="true" /><strong>Sem documento para visualizar</strong><span>Selecione um documento disponível nesta fase.</span></div>}

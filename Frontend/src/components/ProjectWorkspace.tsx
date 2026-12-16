@@ -2,6 +2,7 @@ import { ChangeEvent, DragEvent, FormEvent, KeyboardEvent, MouseEvent, useEffect
 import { ArrowLeft, Box, ChevronDown, Download, Eye, EyeOff, File, FileArchive, FileImage, FilePlus2, FileSpreadsheet, FileText, FileType2, Folder, FolderOpen, LoaderCircle, LockKeyhole, MessageSquare, MessagesSquare, PanelRightClose, PanelRightOpen, PanelsTopLeft, Plus, Presentation, Send, Trash2, X } from "lucide-react";
 import { ClientManagementApiError, getProjectMessages, getProjectPartConversationMessages, sendProjectMessage, sendProjectPartConversationMessage } from "../api/projects";
 import type { DrawingSelection, ProjectChatMessage, ProjectDocument, ProjectPartConversation, ProjectPartConversationMessage } from "../api/projects";
+import { modelFormat } from "./model/modelFiles";
 import { phaseLabel } from "../projectPhases";
 import type { TimelinePhase } from "./ProjectTimelineEditor";
 
@@ -18,7 +19,7 @@ const documentKind = (name: string) => {
   if (["ppt", "pptx", "odp"].includes(extension)) return "presentation";
   if (["jpg", "jpeg", "png", "gif", "webp", "svg", "tif", "tiff", "bmp"].includes(extension)) return "image";
   if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) return "archive";
-  if (["dwg", "dwfx", "dxf", "ifc"].includes(extension)) return "model";
+  if (modelFormat(name) || ["dwg", "dwfx", "dxf", "ifc"].includes(extension)) return "model";
   if (["txt", "md"].includes(extension)) return "text";
   return "generic";
 };

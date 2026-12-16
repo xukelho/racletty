@@ -313,6 +313,39 @@ describe("CompanyProjectPage", () => {
     expect(screen.getAllByText("Caderno.pdf").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("previews a 3D selection through the document content endpoint and releases it on the next selection", async () => {
+    setAuthenticatedRoles(["employee"]);
+    const project = { ...emptyProject, phases: [{ id: 11, code: "preliminary-study", label: "Estudo Prévio", position: 0, isCurrent: true }] };
+    const documents = ["notas.txt", "moradia.GLB"].map((fileName, index) => ({
+      id: String(index), phaseId: 11, fileName, contentType: "application/octet-stream", length: 10, status: "Available",
+      isVisible: true, createdBy: 1, createdByDisplayName: "Ana", createdAt: "2026-01-01", uploadedAt: `2026-01-0${2 - index}`, preview: null,
+    }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
+      switch (String(input)) {
+        case "/api/profile": return response(profile("employee"));
+        case "/api/projects/1": return response(project);
+        case "/api/projects/1/documents": return response(documents);
+        case "/api/projects/1/documents/0/content": return new Response("Texto do projeto");
+        case "/api/projects/1/documents/1/content": return new Response("truncated");
+        case "/api/projects/1/messages": return response({ items: [], hasMore: false });
+        case "/api/notifications/summary": return response({ unreadCount: 0, pendingInvitationCount: 0, total: 0, projectUnreadCounts: [] });
+        default: throw new Error(`Unexpected request: ${input}`);
+      }
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Texto do projeto");
+    const option = screen.getByRole("option", { name: /moradia.GLB/ });
+    await user.click(option);
+    expect(option).toHaveAttribute("aria-current", "true");
+    expect(await screen.findByText("Não foi possível apresentar este modelo 3D.")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith("/api/projects/1/documents/1/content", expect.objectContaining({ signal: expect.anything() }));
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/drawing"))).toBe(false);
+    await user.click(screen.getByRole("option", { name: /notas.txt/ }));
+    expect(await screen.findByText("Texto do projeto")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Modelo 3D de/)).not.toBeInTheDocument();
+  });
+
   it("loads DXF, DWFX, and DWG documents into the visualizer when clicked", async () => {
     setAuthenticatedRoles(["employee"]);
     const phasedProject = { ...emptyProject, phases: [
