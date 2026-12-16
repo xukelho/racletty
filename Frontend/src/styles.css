@@ -25,9 +25,19 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 
 .login-page {
+  position: relative;
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(480px, 1.06fr) minmax(480px, .94fr);
+}
+
+.login-page__version {
+  position: absolute;
+  bottom: 8px;
+  left: 16px;
+  color: #5d7067;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .brand-panel {
@@ -326,7 +336,7 @@ button { cursor: pointer; }
 @media (max-width: 760px) {
   .login-page { display: block; }
   .brand-panel { display: none; }
-  .form-panel { min-height: 100svh; padding: 26px 24px 20px; }
+  .form-panel { min-height: 100svh; padding: 26px 24px 44px; }
   .mobile-brand { display: flex; }
   .login-card { padding: 56px 0 40px; }
   .login-card__heading h2 { font-size: 34px; }
